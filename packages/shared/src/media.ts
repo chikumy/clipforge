@@ -3,6 +3,7 @@ import { z } from "zod";
 export const MEDIA_QUEUE = "media";
 export const PROBE_JOB = "probe";
 export const TRANSCRIBE_JOB = "transcribe";
+export const CLIPS_JOB = "clips";
 export const jobData = z.object({ jobId: z.string().uuid() });
 export type JobData = z.infer<typeof jobData>;
 
@@ -129,4 +130,18 @@ export function validateSegments(raw: unknown, durationSeconds: number): Segment
     prevStart = s.start;
   }
   return segments;
+}
+
+export const MAX_CLIP_SECONDS = 180;
+export const MAX_CANDIDATES = 20;
+export const candidateSchema = z.object({
+  start: z.number().min(0), end: z.number().min(0), score: z.number().min(0).max(1),
+  title: z.string().trim().min(1).max(200), reason: z.string().trim().min(1).max(500),
+}).refine((c) => c.end > c.start && c.end - c.start <= MAX_CLIP_SECONDS, "clip length must be between 0 and 180 seconds");
+export type Candidate = z.infer<typeof candidateSchema>;
+/** Checks scorer output before storing: bounded count, each clip inside the video. Best score first. */
+export function validateCandidates(raw: unknown, durationSeconds: number): Candidate[] {
+  const list = z.array(candidateSchema).max(MAX_CANDIDATES).parse(raw);
+  if (list.some((c) => c.end > durationSeconds + 1)) throw new Error("clip candidate runs past the end of the video");
+  return [...list].sort((a, b) => b.score - a.score);
 }

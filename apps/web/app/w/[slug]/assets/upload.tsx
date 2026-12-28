@@ -3,7 +3,7 @@
 import { contentTypeFor } from "@clipforge/shared";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { completeUpload, requestTranscription, startUpload } from "@/app/actions";
+import { completeUpload, requestClipSuggestions, requestTranscription, startUpload } from "@/app/actions";
 
 /** Re-reads the list while any video is still being checked, so status updates appear on their own. */
 export function AutoRefresh({ active }: { active: boolean }) {
@@ -84,6 +84,25 @@ export function TranscribeButton({ slug, assetId }: { slug: string; assetId: str
   return (
     <div>
       <button type="button" className="btn" onClick={go} disabled={busy}>{busy ? "Starting…" : "Transcribe"}</button>
+      {error && <p role="alert" className="mt-1 text-sm text-red-600">{error}</p>}
+    </div>
+  );
+}
+
+export function ClipsButton({ slug, assetId, again }: { slug: string; assetId: string; again: boolean }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  async function go() {
+    setBusy(true); setError(undefined);
+    const r = await requestClipSuggestions(slug, assetId);
+    if (!r.ok) setError(r.error);
+    setBusy(false);
+    router.refresh();
+  }
+  return (
+    <div>
+      <button type="button" className="btn-ghost" onClick={go} disabled={busy}>{busy ? "Starting…" : again ? "Suggest again" : "Suggest clips"}</button>
       {error && <p role="alert" className="mt-1 text-sm text-red-600">{error}</p>}
     </div>
   );

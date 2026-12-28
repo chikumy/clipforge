@@ -69,6 +69,9 @@ test("an editor uploads a video, it is checked and shown ready; a fake video is 
   await ready.getByRole("button", { name: "Transcribe" }).click();
   await expect(ready).toContainText(/View \(\d+ segments\)/, { timeout: 60_000 });
 
+  await ready.getByRole("button", { name: "Suggest clips" }).click();
+  await expect(ready).toContainText("Development placeholder ranges", { timeout: 60_000 });
+
   await page.setInputFiles('input[type="file"]', { name: "fake.mp4", mimeType: "video/mp4", buffer: Buffer.from("#EXTM3U\nfile:///etc/passwd\n") });
   await page.getByRole("button", { name: "Upload", exact: true }).click();
   const bad = page.getByRole("row", { name: /fake\.mp4/ });

@@ -17,6 +17,8 @@ export type Deps = {
   ffmpeg?: string;
   /** Absent means transcription jobs fail (and retry) instead of inventing text. */
   transcriber?: import("./transcribe.js").Transcriber;
+  /** Absent means clip jobs fail (and retry) instead of inventing suggestions. */
+  scorer?: import("./clips.js").ClipScorer;
   log?: (msg: string, extra?: Record<string, unknown>) => void;
 };
 

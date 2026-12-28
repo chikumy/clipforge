@@ -6,7 +6,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { env } from "@/lib/env";
 import { safeNext } from "@/lib/safe-next";
-import { enqueueProbe, enqueueTranscribe, mediaLimits, presignUpload, storedSize } from "@/lib/storage";
+import { enqueueProbe, enqueueClips, enqueueTranscribe, mediaLimits, presignUpload, storedSize } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
 
 const text = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -172,6 +172,16 @@ export async function requestTranscription(slug: string, assetId: string): Promi
   const { data: jobId, error } = await supabase.rpc("request_transcription", { p_asset: assetId });
   if (error || !jobId) return { ok: false, error: short(error?.message ?? "", "Could not start the transcript.") };
   await enqueueTranscribe(jobId as string).catch((e) => console.error("enqueue failed; reconcile will retry", String(e)));
+  revalidatePath(`/w/${slug}/assets`);
+  return { ok: true };
+}
+
+/** Asks for suggested clips from an existing transcript. The database checks role and that a transcript exists. */
+export async function requestClipSuggestions(slug: string, assetId: string): Promise<{ ok: boolean; error?: string }> {
+  const supabase = await createClient();
+  const { data: jobId, error } = await supabase.rpc("request_clip_suggestions", { p_asset: assetId });
+  if (error || !jobId) return { ok: false, error: short(error?.message ?? "", "Could not start clip suggestions.") };
+  await enqueueClips(jobId as string).catch((e) => console.error("enqueue failed; reconcile will retry", String(e)));
   revalidatePath(`/w/${slug}/assets`);
   return { ok: true };
 }

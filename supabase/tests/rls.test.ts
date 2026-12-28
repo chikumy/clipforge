@@ -422,6 +422,37 @@ describe("transcription requests", () => {
   });
 });
 
+describe("clip suggestion requests", () => {
+  const WITH = "00000000-0000-0000-0000-0000000000c1";
+  const WITHOUT = "00000000-0000-0000-0000-0000000000c2";
+  beforeAll(async () => {
+    for (const id of [WITH, WITHOUT]) {
+      await db.query("insert into public.assets (id, workspace_id, original_filename, content_type, size_bytes, storage_key, status, probe) values ($1, $2, 'c.mp4', 'video/mp4', 10, $3, 'ready', '{\"durationSeconds\":60,\"audioCodec\":\"aac\"}')", [id, wsA, `ck-${id}`]);
+    }
+    await db.query("insert into public.transcripts (workspace_id, asset_id, provider, is_mock, segments) values ($1, $2, 'mock', true, '[]')", [wsA, WITH]);
+  });
+
+  it("needs a transcript, a write role, and is idempotent while active", async () => {
+    expect(await rejects(carol, "select public.request_clip_suggestions($1)", [WITHOUT])).toMatch(/Transcribe the video before/);
+    expect(await rejects(dave, "select public.request_clip_suggestions($1)", [WITH])).toMatch(/Video not found/);
+    expect(await rejects(erin, "select public.request_clip_suggestions($1)", [WITH])).toMatch(/Video not found/);
+    const same = await as(carol, async () => {
+      const q = async () => (await db.query("select public.request_clip_suggestions($1) as j", [WITH])).rows[0].j as string;
+      return (await q()) === (await q());
+    });
+    expect(same).toBe(true);
+  });
+
+  it("shows candidates to members only and blocks direct writes", async () => {
+    const tid = (await db.query("select id from public.transcripts where asset_id = $1", [WITH])).rows[0].id;
+    await db.query("insert into public.clip_candidates (workspace_id, asset_id, transcript_id, start_seconds, end_seconds, score, title, reason, provider) values ($1,$2,$3,0,10,0.5,'t','r','mock')", [wsA, WITH, tid]);
+    expect(await rows(dave, "select 1 from public.clip_candidates")).toHaveLength(1);
+    expect(await rows(erin, "select 1 from public.clip_candidates")).toHaveLength(0);
+    expect(await rejects(alice, "insert into public.clip_candidates (workspace_id, asset_id, transcript_id, start_seconds, end_seconds, score, title, reason, provider) values ($1,$2,$3,0,10,0.5,'t','r','x')", [wsA, WITH, tid])).toMatch(/row-level security/);
+    await expect(db.query("insert into public.clip_candidates (workspace_id, asset_id, transcript_id, start_seconds, end_seconds, score, title, reason, provider) values ($1,$2,$3,0,500,0.5,'t','r','x')", [wsA, WITH, tid])).rejects.toThrow(/check/);
+  });
+});
+
 describe("audit log", () => {
   it("records membership and workspace events", async () => {
     const actions = (await rows(alice, "select action from public.audit_logs where workspace_id = $1", [wsA])).map((r) => r.action);
