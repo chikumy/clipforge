@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assetStorageKey, contentTypeFor, DEFAULT_LIMITS, parseStorageEnv, sniffContainer, validateProbe, validateSegments, type FfprobeOutput, type MediaLimits } from "./index";
+import { assetStorageKey, contentTypeFor, DEFAULT_LIMITS, parseStorageEnv, sniffContainer, validateProbe, validateSegments, validateCandidates, type FfprobeOutput, type MediaLimits } from "./index";
 
 const limits: MediaLimits = { ...DEFAULT_LIMITS };
 const good: FfprobeOutput = {
@@ -92,5 +92,19 @@ describe("validateSegments", () => {
     expect(() => validateSegments([{ start: 0, end: 1, text: "  " }], 10)).toThrow();
     expect(() => validateSegments([{ start: 2, end: 1, text: "a" }], 10)).toThrow();
     expect(() => validateSegments("nope", 10)).toThrow();
+  });
+});
+
+describe("validateCandidates", () => {
+  const c = (start: number, end: number, score = 0.5) => ({ start, end, score, title: "t", reason: "r" });
+  it("sorts best first and accepts clips inside the video", () => {
+    expect(validateCandidates([c(0, 10, 0.2), c(10, 20, 0.9)], 20).map((x) => x.score)).toEqual([0.9, 0.2]);
+  });
+  it("rejects bad length, past-the-end, bad score and too many", () => {
+    expect(() => validateCandidates([c(5, 5)], 20)).toThrow();
+    expect(() => validateCandidates([c(0, 181)], 500)).toThrow();
+    expect(() => validateCandidates([c(0, 30)], 10)).toThrow();
+    expect(() => validateCandidates([c(0, 5, 1.5)], 20)).toThrow();
+    expect(() => validateCandidates(Array.from({ length: 21 }, () => c(0, 5)), 20)).toThrow();
   });
 });
