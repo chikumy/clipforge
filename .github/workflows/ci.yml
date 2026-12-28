@@ -107,6 +107,7 @@ jobs:
           } >> "$GITHUB_ENV"
       - name: Start worker
         env:
+          CLIP_SCORER: mock
           TRANSCRIBE_PROVIDER: mock # CI only; the mock labels its output and is refused in production
         run: nohup pnpm --filter worker start > "$RUNNER_TEMP/worker.log" 2>&1 &
       - run: pnpm build

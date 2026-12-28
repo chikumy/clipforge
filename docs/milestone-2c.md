@@ -8,7 +8,7 @@ Built on top of PR #3 (2b). Merge PR #3 first.
 - Table `clip_candidates` is readable by members only; clients cannot write it. The reconcile loop covers `clips` jobs.
 
 ## The scorer is a mock
-`TRANSCRIBE_PROVIDER=mock` also selects `mockClipScorer`: consecutive ~30 s windows with a made-up descending score. It reads no meaning from the text, so scores say nothing about quality. Titles say `[MOCK]`, rows have `is_mock = true`, and the UI shows a warning. Refused in production; with the variable unset, clip jobs fail after retries instead of inventing suggestions.
+`CLIP_SCORER=mock` selects `mockClipScorer`: consecutive ~30 s windows with a made-up descending score. It reads no meaning from the text, so scores say nothing about quality. Titles say `[MOCK]`, rows have `is_mock = true`, and the UI shows a warning. Refused in production; with the variable unset, clip jobs fail after retries instead of inventing suggestions.
 
 ## Configuration still needed
 - A real scorer (an LLM behind the `ClipScorer` interface) and its worker-only API key. This is a separate decision from the transcription provider.
@@ -18,7 +18,6 @@ Built on top of PR #3 (2b). Merge PR #3 first.
 Typecheck, unit (38), db/worker (71: RLS, worker, reconcile, real Postgres, ffmpeg and Redis), and the CI browser journey extended with a "Suggest clips" step (result in the PR).
 
 ## Known limitations
-- One switch (`TRANSCRIBE_PROVIDER`) selects both mocks; split it when real providers exist.
 - No editing, approving, or rejecting candidates; no rendering of clips (next milestone).
 - Candidates ignore speaker, topic and audio energy; a real scorer will need long transcripts split to fit model limits.
 
