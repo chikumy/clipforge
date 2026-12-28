@@ -15,3 +15,4 @@ test-results/
 ruvector.db
 *.tsbuildinfo
 agentdb.rvf*
+dump.rdb
